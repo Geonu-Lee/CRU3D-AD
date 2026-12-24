@@ -1,0 +1,281 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>CRU3D-AD: Learning Canonical Representations for Rotation-Invariant and Unified 3D Anomaly Detection</title>
+<meta name="description" content="CRU3D-AD rotates every 3D point cloud into a learned canonical frame and scores each point there. One model covers all categories and input poses. ICLR 2027.">
+<meta property="og:title" content="CRU3D-AD: Learning Canonical Representations for Rotation-Invariant and Unified 3D Anomaly Detection">
+<meta property="og:description" content="One model for 3D anomaly detection across categories and input poses. ICLR 2027.">
+<meta property="og:type" content="website">
+<meta property="og:image" content="https://geonu-lee.github.io/CRU3D-AD/assets/fig/qualitative.webp">
+<meta property="og:url" content="https://geonu-lee.github.io/CRU3D-AD/">
+<meta name="twitter:card" content="summary_large_image">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Archivo:wdth,wght@100..125,400..800&family=IBM+Plex+Mono:wght@400;500&family=Source+Serif+4:ital,opsz,wght@0,8..60,400;0,8..60,600;1,8..60,400&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/style.css">
+</head>
+<body>
+
+<header class="nav">
+  <a class="nav-mark" href="#top" aria-label="CRU3D-AD, back to top">
+    <span>CRU3D-AD</span>
+  </a>
+  <nav aria-label="Sections">
+    <a href="#idea">Idea</a>
+    <a href="#method">Method</a>
+    <a href="#results">Results</a>
+    <a href="#limits">Limits</a>
+    <a href="#cite">Cite</a>
+  </nav>
+</header>
+
+<main id="top">
+
+<section class="hero">
+  <div class="wrap">
+    <p class="venue" id="venue"></p>
+    <h1>Learning Canonical Representations for <span class="nowrap">Rotation-Invariant</span> and Unified 3D&nbsp;Anomaly Detection</h1>
+    <div class="byline" id="byline"></div>
+    <div class="links" id="links"></div>
+
+    <figure class="stage">
+      <canvas id="hero-canvas" role="img" aria-label="Animation of six real Anomaly-ShapeNet test samples, three caps and three cups. They start in the poses of their benchmark files, turn into the canonical pose predicted by CRU3D-AD, and are then colored by its point anomaly scores, which turn the defect regions red."></canvas>
+      <div class="stage-bar">
+        <ol class="steps" id="steps">
+          <li data-step="0"><span>1</span>Inputs arrive in arbitrary poses</li>
+          <li data-step="1"><span>2</span>A frozen canonicalizer rotates each one into its canonical frame</li>
+          <li data-step="2"><span>3</span>A shared detector scores every point in that frame</li>
+        </ol>
+        <button type="button" class="pause" id="hero-pause" aria-pressed="false">Pause</button>
+      </div>
+      <figcaption>Selected <b>real Anomaly-ShapeNet test samples</b> (cap0, cup0), all processed by <b>one canonicalizer and one detector</b>. Red marks <b>high predicted anomaly scores</b>.</figcaption>
+    </figure>
+
+    <ul class="keys">
+      <li><b>One network, <span class="nowrap">every category</span></b><span>A single model finds defects in 3D point clouds of all object categories.</span></li>
+      <li><b>Any input pose</b><span>Each input is rotated into a learned canonical frame before scoring.</span></li>
+      <li><b>Point-wise scores</b><span>Every point gets an anomaly score in that frame.</span></li>
+      <li><b>Nothing extra needed</b><span>No memory bank, no category label at test time, and no external <span class="nowrap">pre-training</span>.</span></li>
+    </ul>
+  </div>
+</section>
+
+<section id="idea">
+  <div class="wrap">
+    <h2>Canonicalize first, then score</h2>
+    <div class="duo">
+      <figure class="plate">
+        <img src="assets/fig/figure1_a.svg" alt="Diagram of memory bank based unified detection. Defect query features from two different objects are matched against one pooled memory bank of normal features, and dashed arrows show matches to features of other categories." loading="lazy">
+        <figcaption><b>Pooled memory bank.</b> Normal features from every category share one bank, so a defect query can match a normal feature of an unrelated category and get a low anomaly score.</figcaption>
+      </figure>
+      <figure class="plate">
+        <img src="assets/fig/figure1_b.svg" alt="Diagram of CRU3D-AD. Two input objects in different poses pass through a shared canonicalizer into a canonical frame, and a shared anomaly detector outputs point-wise scores." loading="lazy">
+        <figcaption><b>CRU3D-AD.</b> One shared canonicalizer maps every input into a canonical frame, and one shared detector scores each point in that frame without retrieval. Ground-truth anomalous points are red.</figcaption>
+      </figure>
+    </div>
+    <div class="prose cols">
+      <p>Most 3D anomaly detectors keep a memory bank of normal features and score a test point by its distance to the nearest one. That distance is informative only while the nearest neighbor is a comparable structure, and this no longer holds once all categories are pooled. In the unified setting, Reg2Inv matches 1,216 defect query points of <i>bowl0</i> to normal features of <i>helmet3</i>, and 1,021 points of <i>bucket0</i> to <i>vase1</i>.</p>
+      <p>Methods that handle rotation register each test scan to a reference of its own category, so the category has to be known at test time. CRU3D-AD removes the pose before scoring instead. Anomaly detection asks two things of the canonical frame that recognition does not: the frame must stay put when the input has a defect, and it must agree across samples of the same category.</p>
+    </div>
+  </div>
+</section>
+
+<section id="abstract" class="tint">
+  <div class="wrap">
+    <h2>Abstract</h2>
+    <div class="with-aside">
+    <div class="prose abstract">
+      <p>3D anomaly detection is critical in industrial manufacturing because defects are defined by surface geometry that 2D inspection often misses. In practice, a single inspection pipeline covers many object categories, and the objects arrive in arbitrary poses. Recent unified methods train a single model for many categories, but they assume a fixed input pose and build on backbones pre-trained on external shape data. Methods that address rotation align each test sample to a reference, which is costly and does not carry over to the unified setting. Our key idea is to canonicalize before scoring, so that local geometry no longer carries the object pose. The canonicalizer must therefore keep the canonical frame unchanged when a defect is present and consistent across samples of the same category. We present a framework that learns <b>C</b>anonical representations for <b>R</b>otation-invariant and <b>U</b>nified 3D anomaly detection (<b>CRU3D-AD</b>), which meets both conditions with an SO(3)-equivariant canonicalizer trained under a pairing loss and a prototype loss. The canonicalizer is then frozen while a feature extractor, a geometry-aware local attention module, and a point-wise scorer are trained on synthetically generated defects, using no external pre-training and no memory bank. Experiments on Real3D-AD and Anomaly-ShapeNet show the best point-level localization among unified methods on both datasets, with competitive object-level detection.</p>
+    </div>
+    <ul class="glance" aria-label="Key numbers from the paper">
+      <li><a href="#results"><b>85.5 / 92.1</b><span>P-AUROC (%) on Real3D-AD and Anomaly-ShapeNet, the highest among unified methods</span></a></li>
+      <li><a href="#rotation"><b>&le; 0.26 points</b><span>AUROC spread across five random rotations of the whole test set</span></a></li>
+      <li><a href="#cost"><b>526 ms</b><span>maximum end-to-end latency per sample on Real3D-AD, at 1,198 MB peak memory</span></a></li>
+      <li><a href="#method"><b>12 and 40 categories</b><span>covered by one network per benchmark, with no category label at test time</span></a></li>
+    </ul>
+    </div>
+  </div>
+</section>
+
+<section id="method">
+  <div class="wrap">
+    <h2>Two stages: learn the frame, then train the anomaly detector</h2>
+    <figure class="plate wide">
+      <a href="assets/fig/overview.webp" target="_blank" rel="noopener"><img src="assets/fig/overview.webp" alt="Overview of CRU3D-AD. Top: canonicalizer training, where a normal shape and its synthetic defect copy pass through a shared equivariant canonicalizer and are trained with a pairing loss and a prototype loss against a class-wise canonical queue. Bottom: detector training, where the frozen canonicalizer feeds a feature extractor, local attention and an anomaly scorer trained with a margin loss and multi-prototype feature regularization." loading="lazy" width="3807" height="1745"></a>
+      <figcaption>Overview of CRU3D-AD. Top: canonicalizer training. Bottom: detector training with the canonicalizer frozen.</figcaption>
+    </figure>
+    <div class="stages">
+      <article>
+        <h3><span class="tag">Stage 1</span>Train the canonicalizer</h3>
+        <p>An SO(3)-equivariant Vector Neuron encoder predicts two vectors, and a Gram-Schmidt step turns them into a rotation <i>R</i>. Because the encoder is equivariant, every orientation of a shape maps to the same canonical output.</p>
+        <p>The pairing loss <span class="math">ℒ<sub>pair</sub></span> holds the frame fixed between a normal shape and its synthetically defective copy. The prototype loss <span class="math">ℒ<sub>proto</sub></span> pulls samples of one category toward a shared frame.</p>
+      </article>
+      <article>
+        <h3><span class="tag">Stage 2</span>Freeze it and train the detector</h3>
+        <p>With the frame fixed, a feature extractor, a geometry-aware local attention module over <i>k</i>-nearest neighbors, and a point-wise MLP scorer are trained on synthetic bulges, dents, and scratches added to normal shapes.</p>
+        <p>A margin loss separates the scores of perturbed and untouched points. A multi-prototype regularizer <span class="math">ℒ<sub>mp</sub></span> organizes normal features during training and is discarded at inference.</p>
+      </article>
+      <article>
+        <h3><span class="tag">Inference</span>One forward pass</h3>
+        <p>A test object is canonicalized and scored point by point. Its object score is the mean of the <i>K</i> highest point scores, so a small defect is not averaged away.</p>
+        <p>Inference needs no category label and no reference template.</p>
+      </article>
+    </div>
+  </div>
+</section>
+
+<div id="results">
+
+<section id="qualitative" class="tint">
+  <div class="wrap">
+    <p class="eyebrow">Results<span> · Examples</span></p>
+    <nav class="subnav" aria-label="Results sections">
+      <a href="#qualitative">Examples</a>
+      <a href="#frames">Canonical frame</a>
+      <a href="#comparison">Comparison</a>
+      <a href="#rotation">Rotation robustness</a>
+      <a href="#ablation">Ablation</a>
+      <a href="#cost">Efficiency</a>
+    </nav>
+    <h2>Predictions concentrate on the annotated region</h2>
+    <figure class="plate wide">
+      <a href="assets/fig/qualitative.webp" target="_blank" rel="noopener"><img src="assets/fig/qualitative.webp" alt="Anomaly localization on six objects: gemstone, toffees and diamond from Real3D-AD, and eraser0, jar0 and phone from Anomaly-ShapeNet. Rows show the ground truth, Reg2Inv, MC3D-AD and CRU3D-AD. The CRU3D-AD row highlights a compact region that overlaps the ground truth in each column." loading="lazy" width="2110" height="1000"></a>
+      <figcaption>Anomaly localization in the unified setting. Rows show the ground truth and the predictions of Reg2Inv, MC3D-AD, and CRU3D-AD on Real3D-AD (left) and Anomaly-ShapeNet (right). Only points scoring above 0.5 after per-sample min-max normalization are highlighted. MC3D-AD has no released detection checkpoint, so it was trained with the authors' code.</figcaption>
+    </figure>
+    <details class="more">
+      <summary>More categories from both benchmarks</summary>
+      <figure class="plate">
+        <a href="assets/fig/supp_qualitative.webp" target="_blank" rel="noopener"><img src="assets/fig/supp_qualitative.webp" alt="A larger grid of anomaly localization results. Each row is one category, with Real3D-AD on the left and Anomaly-ShapeNet on the right, and each half shows the ground truth, MC3D-AD and CRU3D-AD." loading="lazy" width="1680" height="2112"></a>
+        <figcaption>Each row is one category, with Real3D-AD on the left and Anomaly-ShapeNet on the right. Each half shows the ground truth, MC3D-AD, and CRU3D-AD from one camera.</figcaption>
+      </figure>
+    </details>
+  </div>
+</section>
+
+<section id="frames">
+  <div class="wrap">
+    <p class="eyebrow">Results<span> · Canonical frame</span></p>
+    <h2>The canonical frame stays the same with or without a defect</h2>
+    <div class="prose cols">
+      <p>The benchmark delivers the samples of a category in unrelated orientations. After canonicalization, the six samples of each category face the same way. The three defective samples land in that same frame even though the red region sits at a different place on each of them.</p>
+      <p>We measure this with the residual angle of the rotation that best overlaps two point clouds in their canonical frames. A canonicalizer with random weights is already equivariant, so the comparison isolates what training adds. Real3D-AD test scans are single views that often show different sides of an object, so the same-category comparison on that benchmark uses the complete training shapes.</p>
+    </div>
+    <div class="split match">
+      <figure class="plate">
+        <a href="assets/fig/canon_alignment.webp" target="_blank" rel="noopener"><img src="assets/fig/canon_alignment.webp" alt="Four Anomaly-ShapeNet categories: bottle0, bottle1, cap5 and tap1. For each, the top row shows six test samples in unrelated input poses and the bottom row shows the same samples after canonicalization, all facing the same way. Three samples per category are normal and three carry a defect shown in red." loading="lazy" width="1680" height="1934"></a>
+        <figcaption>Each top row shows six test samples in the pose provided by the benchmark. Each bottom row shows the same samples after the canonicalizer. All panels in a row share one camera, so any difference along a row is a difference in frame. The first three samples are normal and the last three carry a real defect, shown in red.</figcaption>
+      </figure>
+      <div class="chart" data-chart="frame">
+        <h3 class="chart-title">Residual angle between canonical frames <span>lower is better</span></h3>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="comparison" class="tint">
+  <div class="wrap">
+    <p class="eyebrow">Results<span> · Comparison</span></p>
+    <h2>Best point-level localization among unified methods</h2>
+    <div class="prose">
+      <p>CRU3D-AD has the highest P-AUROC among unified methods on both benchmarks. At object level it sits within the range of the unified baselines, and SeDiR has the highest O-AUROC on both. The TTA row averages predictions over eight random subsamples of the same object.</p>
+    </div>
+    <div class="chart" data-chart="main">
+      <h3 class="chart-title">Average AUROC (%) on Real3D-AD and Anomaly-ShapeNet</h3>
+    </div>
+    <p class="note">* Trained and evaluated in the unified setting. Where a dot is missing, no result is available. The dashed line marks chance (50%).</p>
+  </div>
+</section>
+
+<section id="rotation">
+  <div class="wrap">
+    <p class="eyebrow">Results<span> · Rotation robustness</span></p>
+    <h2>Turning the test set barely moves the numbers</h2>
+    <div class="prose">
+      <p>Both benchmarks deliver each test sample in the pose recorded in the dataset. To see what happens when objects arrive turned some other way, every test object gets its own random SO(3) rotation, the same one for every method, over five rotation seeds.</p>
+      <p>Registration-based methods hold up when each sample is registered to the template of its own category. With a template from another category, their object-level AUROC falls to chance. Among methods that use no category information, CRU3D-AD is the best on both benchmarks.</p>
+    </div>
+    <div class="chart" data-chart="rotation">
+      <h3 class="chart-title">AUROC (%) under per-sample rotation <span>mean ± std over five seeds</span></h3>
+    </div>
+    <p class="note">† Our reproduction. * Trained and evaluated in the unified setting.</p>
+
+    <div class="chart narrow" data-chart="stability">
+      <h3 class="chart-title">Spread across five whole-test-set rotations <span>max − min AUROC, lower is better</span></h3>
+    </div>
+    <p class="note">Each run applies one random rotation to the whole test set, and the models are not retrained.</p>
+  </div>
+</section>
+
+<section id="ablation" class="tint">
+  <div class="wrap">
+    <p class="eyebrow">Results<span> · Ablation</span></p>
+    <h2>What each part contributes</h2>
+    <div class="prose">
+      <p>Each row removes or replaces one part of the full model. Without synthetic defects both metrics fall to chance. Global attention keeps most of the point-level accuracy but flattens the score peaks that the object score relies on. At point level, a canonicalizer with random weights is 0.1 points below the trained one on Real3D-AD and 5.5 below on Anomaly-ShapeNet. At object level the gaps are 5.5 and 7.9 points, so the learned frame helps object-level scoring more than localization.</p>
+    </div>
+    <div class="chart" data-chart="ablation">
+      <h3 class="chart-title">Ablation, AUROC (%)</h3>
+    </div>
+  </div>
+</section>
+
+<section id="cost">
+  <div class="wrap">
+    <p class="eyebrow">Results<span> · Efficiency</span></p>
+    <h2>About half a second per sample, with no category step</h2>
+    <div class="prose">
+      <p>Latency and memory are measured on Real3D-AD, the denser of the two benchmarks, on a single NVIDIA RTX A6000. The values are the maximum over 100 iterations after 10 warm-up runs, and the latency includes pre-processing. Reg2Inv and PASDF spend most of their time on registration and iterative optimization, and they need one model per category.</p>
+    </div>
+    <div class="chart" data-chart="efficiency"></div>
+  </div>
+</section>
+
+</div>
+
+<section id="limits" class="tint">
+  <div class="wrap">
+    <h2>Where it falls short</h2>
+    <div class="split even">
+      <div class="prose">
+        <p>The detector is trained only with synthetic bulges, dents, and scratches. Bending is never synthesized and is still handled well, at 98.1 O-AUROC and 97.0 P-AUROC. Broken, crack, and hole defects are not synthesized either, and they are localized at 62.8 to 68.9 P-AUROC, below the 88 or higher of the synthesized types.</p>
+        <p>Object-level detection also trails the strongest unified baseline, by 2.1 points on Real3D-AD and 4.1 on Anomaly-ShapeNet with test-time augmentation.</p>
+        <figure class="plate">
+          <a href="assets/fig/failure_cases.webp" target="_blank" rel="noopener"><img src="assets/fig/failure_cases.webp" alt="Three failure cases on Anomaly-ShapeNet: tap0, vase8 and helmet3. Each shows the ground truth beside the prediction. On tap0 the response is away from the broken part, and on vase8 and helmet3 only part of the hole and of the crack is highlighted." loading="lazy" width="1680" height="389"></a>
+          <figcaption>Failure cases on Anomaly-ShapeNet, ground truth beside our prediction. On <i>tap0</i> the response falls away from the broken part. On <i>vase8</i> and <i>helmet3</i> only part of the hole and of the crack is highlighted, and the object score stays at the level of normal samples.</figcaption>
+        </figure>
+      </div>
+      <div class="chart flush" data-chart="defectTypes">
+        <h3 class="chart-title">Anomaly-ShapeNet by defect type, AUROC (%)</h3>
+      </div>
+    </div>
+  </div>
+</section>
+
+<section id="cite">
+  <div class="wrap">
+    <h2>Cite</h2>
+    <div class="bib">
+      <pre id="bibtex"></pre>
+      <button type="button" id="copy-bib">Copy BibTeX</button>
+    </div>
+  </div>
+</section>
+
+</main>
+
+<footer>
+  <div class="wrap">
+    <p>Benchmarks: Real3D-AD and Anomaly-ShapeNet. Figures and numbers on this page come from the paper. The animation at the top shows selected Anomaly-ShapeNet test samples processed by our trained model.</p>
+  </div>
+</footer>
+
+<script src="assets/data.js"></script>
+<script src="assets/site.js"></script>
+<script src="assets/charts.js"></script>
+<script src="assets/hero_data.js"></script>
+<script src="assets/hero.js"></script>
+<script src="assets/zoom.js"></script>
+</body>
+</html>
